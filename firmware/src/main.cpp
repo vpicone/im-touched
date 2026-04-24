@@ -13,6 +13,7 @@
 #include "net/wifi_setup.h"
 #include "net/udp_receive.h"
 #include "net/heartbeat.h"
+#include "provisioning.h"
 
 static const char* TAG = "video-sphere";
 
@@ -46,6 +47,7 @@ extern "C" void app_main(void) {
     sync_ctl::start(decode_task);
     udp_receive::start();
     heartbeat::start();
+    provisioning::start();
 
     while (true) {
         vTaskDelay(pdMS_TO_TICKS(1000));

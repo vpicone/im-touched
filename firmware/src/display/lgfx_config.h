@@ -22,7 +22,7 @@ public:
             auto cfg = _bus.config();
             cfg.spi_host    = SPI2_HOST;
             cfg.spi_mode    = 0;
-            cfg.freq_write  = 40000000;   // TODO(spec §7 step 1): bench 80 MHz.
+            cfg.freq_write  = 60000000;   // benched 2026-04-24: 80 MHz tears occasionally; 60 MHz stable
             cfg.freq_read   = 16000000;
             cfg.spi_3wire   = false;
             cfg.use_lock    = true;

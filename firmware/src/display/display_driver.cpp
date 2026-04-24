@@ -79,9 +79,12 @@ void show_test_pattern() {
 
 void present() {
     if (!s_back) return;
-    // Diagnostic: blocking non-DMA push. If this is clean we can put DMA back
-    // with proper double-back-buffering for concurrency.
-    s_lcd.pushImage(0, 0, TILE_W, TILE_H, s_back);
+    s_lcd.startWrite();
+    s_lcd.pushImageDMA(0, 0, TILE_W, TILE_H, s_back);
+    s_lcd.endWrite();
+    // Wait here rather than at the start of next present — we only have one
+    // back buffer, so decode must not begin until DMA is done reading it.
+    s_lcd.waitDMA();
 }
 
 uint16_t* back_buffer() { return s_back; }

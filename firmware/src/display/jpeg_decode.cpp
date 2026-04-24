@@ -58,14 +58,18 @@ static void decode_task(void*) {
             continue;
         }
 
+        const int64_t t2 = esp_timer_get_time();
         sync_ctl::wait_and_present(msg.frame_id);
+        const int64_t t3 = esp_timer_get_time();
 
         heartbeat::note_complete_frame();
         heartbeat::note_last_frame_id(msg.frame_id);
 
         static int64_t last_log = 0;
         if (t1 - last_log > 2000000) {  // every 2s
-            ESP_LOGI(TAG, "decode=%lld us, size=%lu B", (long long)(t1 - t0), (unsigned long)msg.size);
+            ESP_LOGI(TAG, "decode=%lld us, present=%lld us, size=%lu B",
+                     (long long)(t1 - t0), (long long)(t3 - t2),
+                     (unsigned long)msg.size);
             last_log = t1;
         }
     }
