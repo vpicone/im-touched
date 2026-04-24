@@ -1,0 +1,7 @@
+# 16 MB flash, no OTA. Custom layout keeps NVS larger than default for
+# device-config storage (spec §5.9 Pattern B).
+# Name,    Type, SubType,  Offset,   Size,     Flags
+nvs,       data, nvs,      0x9000,   0x6000,
+phy_init,  data, phy,      0xf000,   0x1000,
+factory,   app,  factory,  0x10000,  0xF00000,
+coredump,  data, coredump, 0xF10000, 0x10000,

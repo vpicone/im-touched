@@ -1,0 +1,33 @@
+# ESP-IDF sdkconfig defaults — spec §5.8.
+# Verify each at boot; some are board-dependent (PSRAM mode especially).
+
+# --- CPU ---
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
+# --- Flash ---
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+
+# --- PSRAM (OPI). Fall back to QUAD if esp_psram_get_size()==0 at boot. ---
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+
+# --- Cache ---
+CONFIG_ESP32S3_DATA_CACHE_64KB=y
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
+
+# --- WiFi RX tuning for JPEG-over-UDP (§5.8) ---
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=16
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=32
+CONFIG_ESP_WIFI_RX_BA_WIN=16
+CONFIG_ESP_WIFI_IRAM_OPT=y
+CONFIG_ESP_WIFI_RX_IRAM_OPT=y
+CONFIG_LWIP_IRAM_OPTIMIZATION=y
+CONFIG_LWIP_UDP_RECVMBOX_SIZE=16
+
+# --- Size-optimized build is often faster than -O2 on S3 ---
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+
+# --- ESP-IDF logging via USB-Serial-JTAG on the S3's native USB (Type-C) ---
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

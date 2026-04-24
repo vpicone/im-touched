@@ -1,0 +1,51 @@
+#include <esp_log.h>
+#include <esp_psram.h>
+#include <nvs_flash.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
+#include "config.h"
+#include "nvs_config.h"
+#include "display/display_driver.h"
+#include "display/jpeg_decode.h"
+#include "frame/frame_buffer.h"
+#include "net/wifi_setup.h"
+#include "net/udp_receive.h"
+
+// §7 step 1 bring-up: single screen, full receive path (UDP → reassembly →
+// JPEGDEC → DMA display). No sync packet handling, no heartbeat yet.
+
+static const char* TAG = "video-sphere";
+
+extern "C" void app_main(void) {
+    esp_err_t nvs_ret = nvs_flash_init();
+    if (nvs_ret == ESP_ERR_NVS_NO_FREE_PAGES || nvs_ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        ESP_ERROR_CHECK(nvs_flash_init());
+    }
+
+    ESP_LOGI(TAG, "boot. psram=%u bytes", (unsigned)esp_psram_get_size());
+
+#if CFG_FROM_NVS
+    if (!nvs_config::load(g_cfg)) {
+        g_cfg.device_index = 0;
+        g_cfg.screen_rotation = 1;
+    }
+#else
+    g_cfg.device_index = DEVICE_INDEX;
+    g_cfg.screen_rotation = SCREEN_ROTATION;
+#endif
+    ESP_LOGI(TAG, "device_index=%u rotation=%u", g_cfg.device_index, g_cfg.screen_rotation);
+
+    if (!display_driver::init())  { ESP_LOGE(TAG, "display init failed"); return; }
+    if (!frame_buffer::init())    { ESP_LOGE(TAG, "frame buffer init failed"); return; }
+    display_driver::show_test_pattern();
+
+    wifi_setup::begin();
+    jpeg_decode::start();
+    udp_receive::start();
+
+    while (true) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+}
