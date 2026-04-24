@@ -9,11 +9,10 @@
 #include "display/display_driver.h"
 #include "display/jpeg_decode.h"
 #include "frame/frame_buffer.h"
+#include "frame/sync.h"
 #include "net/wifi_setup.h"
 #include "net/udp_receive.h"
-
-// §7 step 1 bring-up: single screen, full receive path (UDP → reassembly →
-// JPEGDEC → DMA display). No sync packet handling, no heartbeat yet.
+#include "net/heartbeat.h"
 
 static const char* TAG = "video-sphere";
 
@@ -37,13 +36,16 @@ extern "C" void app_main(void) {
 #endif
     ESP_LOGI(TAG, "device_index=%u rotation=%u", g_cfg.device_index, g_cfg.screen_rotation);
 
-    if (!display_driver::init())  { ESP_LOGE(TAG, "display init failed"); return; }
-    if (!frame_buffer::init())    { ESP_LOGE(TAG, "frame buffer init failed"); return; }
+    if (!display_driver::init()) { ESP_LOGE(TAG, "display init failed"); return; }
+    if (!frame_buffer::init())   { ESP_LOGE(TAG, "frame buffer init failed"); return; }
     display_driver::show_test_pattern();
 
     wifi_setup::begin();
-    jpeg_decode::start();
+
+    TaskHandle_t decode_task = jpeg_decode::start();
+    sync_ctl::start(decode_task);
     udp_receive::start();
+    heartbeat::start();
 
     while (true) {
         vTaskDelay(pdMS_TO_TICKS(1000));

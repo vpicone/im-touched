@@ -1,6 +1,8 @@
 #include "display/jpeg_decode.h"
 #include "display/display_driver.h"
+#include "frame/sync.h"
 #include "net/udp_receive.h"
+#include "net/heartbeat.h"
 #include "config.h"
 
 #include <JPEGDEC.h>
@@ -14,10 +16,10 @@
 static const char* TAG = "jpeg";
 
 static JPEGDEC       s_jpeg;
-static QueueHandle_t s_queue = nullptr;
+static QueueHandle_t s_queue  = nullptr;
+static TaskHandle_t  s_task   = nullptr;
 
 static int jpeg_draw(JPEGDRAW* d) {
-
     uint16_t* dst_base = display_driver::back_buffer();
     if (!dst_base) return 0;
     const int stride = TILE_W;
@@ -40,6 +42,7 @@ static void decode_task(void*) {
 
         if (!s_jpeg.openRAM(msg.data, msg.size, jpeg_draw)) {
             ESP_LOGW(TAG, "openRAM failed (size=%lu)", (unsigned long)msg.size);
+            heartbeat::note_dropped_frame();
             continue;
         }
         s_jpeg.setPixelType(RGB565_BIG_ENDIAN);
@@ -51,24 +54,30 @@ static void decode_task(void*) {
 
         if (!ok) {
             ESP_LOGW(TAG, "decode failed");
+            heartbeat::note_dropped_frame();
             continue;
         }
 
-        const int64_t t2 = esp_timer_get_time();
-        display_driver::present();
-        const int64_t t3 = esp_timer_get_time();
+        sync_ctl::wait_and_present(msg.frame_id);
 
-        ESP_LOGI(TAG, "decoded %lu B: jpeg=%lld us, dma=%lld us",
-                 (unsigned long)msg.size, (long long)(t1 - t0), (long long)(t3 - t2));
+        heartbeat::note_complete_frame();
+        heartbeat::note_last_frame_id(msg.frame_id);
+
+        static int64_t last_log = 0;
+        if (t1 - last_log > 2000000) {  // every 2s
+            ESP_LOGI(TAG, "decode=%lld us, size=%lu B", (long long)(t1 - t0), (unsigned long)msg.size);
+            last_log = t1;
+        }
     }
 }
 
 namespace jpeg_decode {
 
-void start() {
+TaskHandle_t start() {
     s_queue = xQueueCreate(2, sizeof(JpegMsg));
     udp_receive::frame_queue = (void*)s_queue;
-    xTaskCreatePinnedToCore(decode_task, "jpeg", 8192, nullptr, 5, nullptr, 1);
+    xTaskCreatePinnedToCore(decode_task, "jpeg", 8192, nullptr, 5, &s_task, 1);
+    return s_task;
 }
 
 }  // namespace jpeg_decode

@@ -1,5 +1,6 @@
 #include "net/udp_receive.h"
 #include "net/protocol.h"
+#include "net/heartbeat.h"
 #include "frame/frame_buffer.h"
 #include "display/jpeg_decode.h"
 #include "config.h"
@@ -92,9 +93,12 @@ static void rx_task(void*) {
             // Hand the filled buffer to the decoder and flip to the other slot
             // so subsequent fragments don't clobber in-flight decode.
             uint8_t* finished = frame_buffer::flip();
-            jpeg_decode::JpegMsg msg = { finished, cur_size };
+            jpeg_decode::JpegMsg msg = { finished, cur_size, cur_id };
             if (udp_receive::frame_queue) {
-                xQueueSend(static_cast<QueueHandle_t>(udp_receive::frame_queue), &msg, 0);
+                if (xQueueSend(static_cast<QueueHandle_t>(udp_receive::frame_queue),
+                               &msg, 0) != pdTRUE) {
+                    heartbeat::note_dropped_frame();  // decoder can't keep up
+                }
             }
             cur_live = false;
         }
