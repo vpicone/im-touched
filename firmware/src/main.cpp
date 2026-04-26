@@ -41,13 +41,16 @@ extern "C" void app_main(void) {
     if (!frame_buffer::init())   { ESP_LOGE(TAG, "frame buffer init failed"); return; }
     display_driver::show_test_pattern();
 
+    // Start the provisioning console FIRST so a misprovisioned device can be
+    // re-provisioned even if WiFi never connects.
+    provisioning::start();
+
     wifi_setup::begin();
 
     TaskHandle_t decode_task = jpeg_decode::start();
     sync_ctl::start(decode_task);
     udp_receive::start();
     heartbeat::start();
-    provisioning::start();
 
     while (true) {
         vTaskDelay(pdMS_TO_TICKS(1000));

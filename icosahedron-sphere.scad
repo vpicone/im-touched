@@ -2,12 +2,17 @@
 // 12 radial holes, each pointing toward a vertex of a regular icosahedron.
 // Insert 10 mm stems; they will point outward to form the icosahedron vertices.
 
+// ---- What to render ----
+part = "both";   // "sphere", "stem", or "both" (preview side-by-side)
+
 // ---- Parameters (mm) ----
-sphere_diameter = 50;    // overall sphere diameter
-stem_diameter   = 10;    // stem diameter
-stem_clearance  = 0.3;   // extra diameter for friction fit (printer-dependent)
-hole_depth      = 12;    // how deep each hole goes from the surface
-resolution      = 128;   // $fn for sphere; raise for smoother print
+sphere_diameter     = 50;    // overall sphere diameter
+stem_diameter       = 10;    // stem diameter
+stem_clearance      = 0.3;   // extra hole diameter for friction fit (printer-dependent)
+hole_depth          = 12;    // how deep each hole goes from the surface
+stem_exposed_length = 100;   // how far the stem sticks out past the surface
+stem_tip_chamfer    = 0.6;   // small chamfer at insertion end to ease press-fit
+resolution          = 128;   // $fn for sphere; raise for smoother print
 
 // ---- Derived ----
 sphere_r = sphere_diameter / 2;
@@ -35,7 +40,30 @@ module radial_hole(direction) {
             cylinder(h = hole_depth + 0.5, r = hole_r, $fn = 48);
 }
 
-difference() {
-    sphere(r = sphere_r, $fn = resolution);
-    for (v = vertices) radial_hole(v);
+module hub() {
+    difference() {
+        sphere(r = sphere_r, $fn = resolution);
+        for (v = vertices) radial_hole(v);
+    }
+}
+
+module stem() {
+    stem_r  = stem_diameter / 2;
+    total_h = hole_depth + stem_exposed_length;
+    // Cylinder with a small chamfer on the insertion end for easy press-fit.
+    rotate_extrude($fn = 64)
+        polygon(points = [
+            [0, 0],
+            [stem_r - stem_tip_chamfer, 0],
+            [stem_r, stem_tip_chamfer],
+            [stem_r, total_h],
+            [0, total_h]
+        ]);
+}
+
+if (part == "sphere")     hub();
+else if (part == "stem")  stem();
+else {
+    hub();
+    translate([sphere_r + 20, 0, 0]) stem();
 }

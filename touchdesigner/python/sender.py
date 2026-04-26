@@ -21,7 +21,7 @@ UDP_PORT       = 8888
 SYNC_PORT      = 8889
 BROADCAST_IP   = "192.168.4.255"
 TARGET_FPS     = 20
-NUM_DEVICES    = 20
+NUM_DEVICES    = 12   # icosahedron vertices (spec §2.2 / §11)
 
 CALIBRATION_MODE = False  # §2.6
 

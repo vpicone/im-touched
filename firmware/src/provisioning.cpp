@@ -5,11 +5,19 @@
 #include <stdio.h>
 #include <string.h>
 #include <esp_log.h>
+#include <esp_mac.h>
 #include <esp_system.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
 static const char* TAG = "prov";
+
+static void format_mac(char* out) {
+    uint8_t mac[6] = {0};
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    snprintf(out, 18, "%02X:%02X:%02X:%02X:%02X:%02X",
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+}
 
 static void prov_task(void*) {
     ESP_LOGI(TAG, "console ready; commands: 'prov <idx> <rot>' | 'get'");
@@ -35,12 +43,17 @@ static void prov_task(void*) {
                 printf("ERR: nvs_store failed\n");
                 continue;
             }
-            printf("OK: stored idx=%u rot=%u; rebooting\n", idx, rot);
+            char mac[18];
+            format_mac(mac);
+            printf("OK: stored idx=%u rot=%u mac=%s; rebooting\n", idx, rot, mac);
             fflush(stdout);
             vTaskDelay(pdMS_TO_TICKS(100));
             esp_restart();
         } else if (strcmp(line, "get") == 0) {
-            printf("OK: idx=%u rot=%u\n", g_cfg.device_index, g_cfg.screen_rotation);
+            char mac[18];
+            format_mac(mac);
+            printf("OK: idx=%u rot=%u mac=%s\n",
+                   g_cfg.device_index, g_cfg.screen_rotation, mac);
             fflush(stdout);
         } else {
             printf("ERR: unknown command '%s'\n", line);
