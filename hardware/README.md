@@ -17,3 +17,29 @@ The 12 screen stems print individually; render with `part = "stem"`.
 All printer-friendly knobs are at the top of the .scad — sphere diameter,
 stem fit clearance, hole depth, base proportions, etc. The current defaults
 target a 50 mm hub with 10 mm stems on a 256³ mm bed.
+
+## ES3C28P controller enclosure
+
+Source: [es3c28p-enclosure.scad](es3c28p-enclosure.scad). Snap-fit YAPP_Box
+case for the LCDWIKI ES3C28P 2.8" ESP32-S3 module + a 42 × 25.5 × 11 mm
+Li-Po + a panel-mount power switch on the right wall.
+
+Setup:
+
+1. `git clone https://github.com/mrWheel/YAPP_Box`
+2. Copy `YAPP_Box/YAPPgenerator_v3.scad` next to `es3c28p-enclosure.scad`
+   (or add the YAPP_Box dir to `OPENSCADPATH`).
+3. Open `es3c28p-enclosure.scad` in OpenSCAD, F5 to preview, F6 + Export
+   STL. To export shells separately, set `printBaseShell` / `printLidShell`
+   independently before each export.
+
+All dimensions are at the top of the .scad. The board's 11.12 mm vs
+17.28 mm screen-to-PCB-edge margins are an educated guess about which
+side the USB-C is on — check your physical board and flip `lcdFromBack`
+if the screen renders the wrong way round.
+
+Switch: Ø6.2 mm panel hole on the right wall for a sub-mini SPDT toggle
+with an M6 threaded bushing (e.g. MTS-102 / NKK M2012). Plenty of margin
+over the spec's 560 mA peak draw. Bump `switchHoleD` to 6.5 if you use a
+1/4-40 toggle (C&K 7101). Wire it inline with the battery (+) lead — see
+conversation notes for the SPDT three-lug wiring.
