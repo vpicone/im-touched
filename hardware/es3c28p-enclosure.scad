@@ -44,7 +44,7 @@ part            = "both";   // "both" | "case" | "port"
 printBaseShell  = true;
 printLidShell   = true;
 showSideBySide  = true;
-showPCB         = true;
+showPCB         = false;
 showOrientation = true;
 
 // ---- ES3C28P board (mm, from spec V1.0 §3.4 / §5.1) ----
