@@ -22,7 +22,8 @@ target a 50 mm hub with 10 mm stems on a 256³ mm bed.
 
 Source: [es3c28p-enclosure.scad](es3c28p-enclosure.scad). Snap-fit YAPP_Box
 case for the LCDWIKI ES3C28P 2.8" ESP32-S3 module + a 42 × 25.5 × 11 mm
-Li-Po + a panel-mount power switch on the right wall.
+Li-Po (mounted under the PCB on tall standoffs) + a panel-mount toggle
+on the right wall.
 
 Setup:
 

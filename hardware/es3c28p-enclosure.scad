@@ -37,7 +37,13 @@ showOrientation = true;
 pcbLength            = 86.0;     // long axis (X)
 pcbWidth             = 50.0;     // short axis (Y)
 pcbThickness         = 1.6;
-standoffHeight       = 5.0;      // clears 4.70 mm SMD on the back
+standoffHeight       = 12.0;     // raised so the 11 mm Li-Po slots in
+                                 // *under* the PCB.  In zones without
+                                 // SMD components, full 12 mm of vertical
+                                 // space is available.  In zones with
+                                 // 4.70 mm SMDs, only the floor-to-7.3 mm
+                                 // band is free — keep the battery out
+                                 // of those XY regions.
 standoffDiameter     = 5.6;      // matches the 5.60 mm pad on the spec
 standoffPinDiameter  = 2.7;      // M3 self-tap
 standoffHoleSlack    = 0.2;
@@ -50,16 +56,19 @@ standoffHoleSlack    = 0.2;
 // include evaluator gets confused when these are computed from chains
 // of custom variables.
 //
-// Internal Z budget: max(PCB stack, battery height) =
-//   max(5 + 1.6 + 4.30 + 1.0, 11 + 0.5) = max(11.9, 11.5) = 11.9
+// Internal Z budget = standoffHeight (12) + pcbThickness (1.6) +
+//                     lcdAboveBoard (4.30) + 1 mm clear above LCD
+//                   = 18.9 mm.
+// Battery (11 mm) sits inside the standoff height under the PCB,
+// so it does NOT add to the budget.
 // Split so the seam lands at PCB top:
-//   baseWallHeight = standoffHeight + pcbThickness = 6.6
-//   lidWallHeight  = 11.9 - 6.6 = 5.3
+//   baseWallHeight = standoffHeight + pcbThickness = 13.6
+//   lidWallHeight  = 18.9 - 13.6 = 5.3
 
 wallThickness        = 2.4;
 basePlaneThickness   = 2.0;
 lidPlaneThickness    = 2.0;
-baseWallHeight       = 6.6;
+baseWallHeight       = 13.6;
 lidWallHeight        = 5.3;
 ridgeHeight          = 5.0;      // >= 1.8 * wallThickness for snap joins
 ridgeSlack           = 0.2;
@@ -67,12 +76,12 @@ ridgeGap             = 0.4;
 roundRadius          = 3.5;
 boxType              = 5;        // chamfered top/bottom, rounded vertical
 
-// Padding past the PCB.  Right side holds the battery: batteryW (25.5)
-// + 2 * batterySlack (1.0) + batteryWallT (1.6) = 29.1.
+// Padding past the PCB.  Battery now lives under the PCB, so all four
+// sides get the same modest padding.
 paddingFront         = 3.0;
 paddingBack          = 3.0;
 paddingLeft          = 3.0;
-paddingRight         = 29.1;
+paddingRight         = 3.0;
 
 // ===================================================================
 // PCB stand-offs at the four mount holes
@@ -115,12 +124,17 @@ cutoutsFront = [
      yappCenter, yappCoordPCB],
 ];
 
-// Power toggle on the RIGHT face.
-//   X position: pcbLength - 18 = 68 (near the USB-C end)
+cutoutsRight = [];
+
+// Power toggle on the BACK face — opposite the USB-C port on the FRONT,
+// so the power switch and charging cable end up on opposite ends of
+// the box instead of jostling each other.
+//   Y position: pcbWidth/2 = 25 (centered on the wall horizontally)
 //   Z position: wall midline = -standoffHeight + internalZ/2
-//             = -5 + 11.9/2 = 0.95 (just above the PCB)
-cutoutsRight = [
-    [68.0, 0.95, 6.2, 6.2, 3.1, yappCircle, 0, 0,
+//             = -12 + 18.9/2 = -2.55 (mid-cavity, between PCB bottom
+//             at Z=0 and base floor at Z=-12)
+cutoutsBack = [
+    [25.0, -2.55, 6.2, 6.2, 3.1, yappCircle, 0, 0,
      yappCenter, yappCoordPCB],
 ];
 
@@ -131,42 +145,57 @@ snapJoins = [
 ];
 
 // ===================================================================
-// Battery pocket walls (drawn via hookBaseInside)
+// Battery pocket (drawn via hookBaseInside) — UNDER the PCB
 // ===================================================================
 // Hook origin = box(0,0,0): outside back-left-bottom of the whole shell.
-// Inside floor sits at z = basePlaneThickness.  PCB origin in box coords
-// is (wallThickness + paddingBack, wallThickness + paddingLeft, ...) =
-// (5.4, 5.4, ...).  Battery occupies the +Y zone past the PCB.
+// Inside floor at z = basePlaneThickness.  PCB sits at z = basePlaneThickness
+// + standoffHeight (= 2 + 12 = 14 mm above the outside bottom).  Battery
+// rests on the inside floor, oriented with its long axis along PCB X.
+//
+// Position is centered Y, biased toward the BACK end of the PCB (X=0)
+// to stay clear of the USB-C / button / charger cluster on the FRONT end.
+// **Verify against your physical board before printing** — if any back-side
+// SMD intrudes into the 42 x 25.5 mm footprint below, shift batteryFromBack
+// further toward the back, or switch back to the side-bay layout.
+//
+// Pocket walls are deliberately short (5 mm) so they sit well below the
+// 7.30 mm SMD-clearance band even if the footprint clips a component zone.
 
-batteryW       = 25.5;   // along Y
-batteryL       = 42.0;   // along X
-batteryD       = 11.0;   // along Z
-batterySlack   = 1.0;
-batteryWallT   = 1.6;
-batteryEndCapT = 1.6;
+batteryW         = 25.5;   // along Y
+batteryL         = 42.0;   // along X
+batteryD         = 11.0;   // along Z
+batterySlack     = 1.0;
+batteryWallT     = 1.6;
+batteryWallH     = 5.0;    // pocket wall height (< SMD clearance)
+batteryFromBack  = 8.0;    // X offset of battery's BACK edge from PCB X=0;
+                           //   leaves 8.0 - 6.8 = 1.2 mm clear of the back
+                           //   standoff pads.  Increase if SMDs intrude.
 
 module hookBaseInside()
 {
     floorZ    = basePlaneThickness;
-    pcbX0     = wallThickness + paddingBack;     // 5.4
-    pcbY0     = wallThickness + paddingLeft;     // 5.4
-    batteryYa = pcbY0 + pcbWidth + batterySlack;
-    batteryXa = pcbX0 + (pcbLength - batteryL) / 2;
-    batteryXb = batteryXa + batteryL;
+    pcbX0     = wallThickness + paddingBack;       // 5.4
+    pcbY0     = wallThickness + paddingLeft;       // 5.4
 
-    // Long separator wall between PCB area and battery pocket.
-    translate([batteryXa - 4, batteryYa - batteryWallT, floorZ])
-        cube([batteryL + 8, batteryWallT, batteryD]);
+    // Battery footprint in box coords (centered Y, offset X).
+    bxa = pcbX0 + batteryFromBack;
+    bxb = bxa + batteryL;
+    bya = pcbY0 + (pcbWidth - batteryW) / 2;
+    byb = bya + batteryW;
 
-    // End-caps so the battery can't slide along X.
-    translate([batteryXa - batteryEndCapT,
-               batteryYa - batteryWallT, floorZ])
-        cube([batteryEndCapT,
-              batteryW + 2*batteryWallT, batteryD]);
-    translate([batteryXb,
-               batteryYa - batteryWallT, floorZ])
-        cube([batteryEndCapT,
-              batteryW + 2*batteryWallT, batteryD]);
+    // Four walls forming an open-top pocket.
+    // BACK wall (along Y, on -X side of pocket)
+    translate([bxa - batteryWallT, bya - batteryWallT, floorZ])
+        cube([batteryWallT, batteryW + 2*batteryWallT, batteryWallH]);
+    // FRONT wall (+X side)
+    translate([bxb, bya - batteryWallT, floorZ])
+        cube([batteryWallT, batteryW + 2*batteryWallT, batteryWallH]);
+    // LEFT wall (-Y side)
+    translate([bxa, bya - batteryWallT, floorZ])
+        cube([batteryL, batteryWallT, batteryWallH]);
+    // RIGHT wall (+Y side)
+    translate([bxa, byb, floorZ])
+        cube([batteryL, batteryWallT, batteryWallH]);
 }
 
 YAPPgenerate();
