@@ -1,7 +1,7 @@
 // ES3C28P + Li-Po enclosure (YAPP_Box v3) + matching stem port
 //
 // Snap-fit case for the LCDWIKI ES3C28P 2.8" ESP32-S3 display module
-// with a 42 x 25.5 x 11 mm Li-Po battery mounted UNDER the PCB on tall
+// with a 42 x 25.5 x 11.2 mm Li-Po battery mounted UNDER the PCB on tall
 // standoffs and a sub-mini SPDT panel toggle on the back wall.  The
 // case bottom has a circular indent that mates with the stem-port
 // pedestal in this same file — print the port separately and glue it
@@ -51,27 +51,28 @@ showOrientation = true;
 pcbLength            = 86.0;     // long axis (X)
 pcbWidth             = 50.0;     // short axis (Y)
 pcbThickness         = 1.6;
-standoffHeight       = 12.0;     // raised so the 11 mm Li-Po slots in
-                                 // *under* the PCB.  In zones without
-                                 // SMD components, full 12 mm of vertical
-                                 // space is available.  In zones with
-                                 // 4.70 mm SMDs, only the floor-to-7.3 mm
-                                 // band is free — keep the battery out
-                                 // of those XY regions.
+standoffHeight       = 13.5;     // raised so the 11.2 mm Li-Po slots in
+                                 // *under* the PCB with ~2.3 mm clearance
+                                 // (battery wrappers, kapton, lead bulge).
+                                 // In zones without SMD components, full
+                                 // 13.5 mm of vertical space is available.
+                                 // In zones with 4.70 mm SMDs, only the
+                                 // floor-to-8.8 mm band is free — keep
+                                 // the battery out of those XY regions.
 standoffDiameter     = 5.6;      // matches the 5.60 mm pad on the spec
 standoffPinDiameter  = 2.7;      // M3 self-tap
 standoffHoleSlack    = 0.2;
 
 // ---- Box geometry ----
-// Internal Z budget = standoffHeight (12) + pcbThickness (1.6) +
+// Internal Z budget = standoffHeight (13.5) + pcbThickness (1.6) +
 //                     lcdAboveBoard (4.30) + 1 mm clear above LCD
-//                   = 18.9 mm.
-// Battery (11 mm) sits inside the standoff height under the PCB.
-// Seam lands at PCB top: baseWallHeight = 13.6, lidWallHeight = 5.3.
+//                   = 20.4 mm.
+// Battery (11.2 mm) sits inside the standoff height under the PCB.
+// Seam lands at PCB top: baseWallHeight = 15.1, lidWallHeight = 5.3.
 wallThickness        = 2.4;
 basePlaneThickness   = 2.0;
 lidPlaneThickness    = 2.0;
-baseWallHeight       = 13.6;
+baseWallHeight       = 15.1;
 lidWallHeight        = 5.3;
 ridgeHeight          = 5.0;      // >= 1.8 * wallThickness for snap joins
 ridgeSlack           = 0.2;
@@ -162,9 +163,9 @@ cutoutsBase = [
 // Power toggle on the BACK face — opposite USB-C.
 //   Y position: pcbWidth/2 = 25 (centered on the wall horizontally)
 //   Z position: wall midline = -standoffHeight + internalZ/2
-//             = -12 + 18.9/2 = -2.55
+//             = -13.5 + 20.4/2 = -3.3
 cutoutsBack = [
-    [25.0, -2.55, 6.2, 6.2, 3.1, yappCircle, 0, 0,
+    [25.0, -3.3, 6.2, 6.2, 3.1, yappCircle, 0, 0,
      yappCenter, yappCoordPCB],
 ];
 
@@ -190,7 +191,7 @@ snapJoins = [
 
 batteryW         = 25.5;   // along Y
 batteryL         = 42.0;   // along X
-batteryD         = 11.0;   // along Z
+batteryD         = 11.2;   // along Z
 batterySlack     = 1.0;
 batteryWallT     = 1.6;
 batteryWallH     = 5.0;    // pocket wall height (< SMD clearance)
