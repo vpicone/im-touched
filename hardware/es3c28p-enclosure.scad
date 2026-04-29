@@ -200,7 +200,7 @@ batteryFromBack  = 8.0;    // X offset of battery's BACK edge from PCB X=0;
 
 module hookBaseInside()
 {
-    floorZ    = basePlaneThickness;
+    // hookBaseInside coords: Z=0 sits on the inside floor.
     pcbX0     = wallThickness + paddingBack;       // 5.4
     pcbY0     = wallThickness + paddingLeft;       // 5.4
 
@@ -211,13 +211,13 @@ module hookBaseInside()
     byb = bya + batteryW;
 
     // Four walls forming an open-top pocket.
-    translate([bxa - batteryWallT, bya - batteryWallT, floorZ])
+    translate([bxa - batteryWallT, bya - batteryWallT, 0])
         cube([batteryWallT, batteryW + 2*batteryWallT, batteryWallH]);
-    translate([bxb, bya - batteryWallT, floorZ])
+    translate([bxb, bya - batteryWallT, 0])
         cube([batteryWallT, batteryW + 2*batteryWallT, batteryWallH]);
-    translate([bxa, bya - batteryWallT, floorZ])
+    translate([bxa, bya - batteryWallT, 0])
         cube([batteryL, batteryWallT, batteryWallH]);
-    translate([bxa, byb, floorZ])
+    translate([bxa, byb, 0])
         cube([batteryL, batteryWallT, batteryWallH]);
 }
 
