@@ -75,7 +75,7 @@ lidPlaneThickness    = 2.0;
 baseWallHeight       = 15.1;
 lidWallHeight        = 5.3;
 ridgeHeight          = 5.0;      // >= 1.8 * wallThickness for snap joins
-ridgeSlack           = 0.2;
+ridgeSlack           = 0.35;
 ridgeGap             = 0.4;
 roundRadius          = 3.5;
 boxType              = 5;        // chamfered top/bottom, rounded vertical
