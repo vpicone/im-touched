@@ -139,18 +139,28 @@ port_arc_segments    = 48;
 // **MEASURE YOUR BOARD** — bootButtonX/Y below are placeholders near
 // the USB-C / RESET / BOOT cluster shown in spec §4.1.  Verify on the
 // physical PCB and update before printing.
-bootButtonX        = 2.5;     // PCB X (long axis)
-bootButtonY        = 10.0;    // PCB Y (short axis); kept >10 from the
-                              //   corner so the flange clears the
-                              //   standoff at PCB (4, 4)
+bootButtonX        = 2.5;     // PCB X (long axis) — measured on board
+bootButtonY        = 36.0;    // PCB Y — measured on board.  Closest
+                              //   standoff is PCB (4, 46): centre-to-
+                              //   centre = sqrt(1.5² + 10²) = 10.11
+                              //   mm, well above the 6.55 mm minimum
+                              //   (radii sum 6.05 + 0.5 safety).
 bootSwitchHeight   = 4.0;     // PCB-bottom to actuator-tip — 6x6 SMT
                               //   tactile body (~3.5) + actuator (~0.5)
 plungerStemD       = 4.0;
 plungerCapH        = 1.5;     // length of stem protruding below the case
 plungerFlangeD     = 6.5;     // > stem + hole slack, so flange catches
-                              //   on the inside floor around the hole
+                              //   on the guide-tube top
 plungerFlangeH     = 1.5;
 plungerHoleSlack   = 0.5;     // base-plate hole diameter = stem + slack
+plungerGuideH      = 3.0;     // height of the internal guide tube above
+                              //   the inside floor.  Total guide length
+                              //   = basePlaneThickness + plungerGuideH
+                              //   = 5 mm, holding tilt to ~atan(0.25/5)
+                              //   ≈ 2.9° vs ~7° without the tube.
+plungerGuideWall   = 1.0;     // tube wall thickness — keeps tube OD =
+                              //   plungerFlangeD so the flange rests
+                              //   cleanly on the annular tube top
 
 // ===================================================================
 // PCB stand-offs at the four mount holes
@@ -201,6 +211,7 @@ cutoutsBase = [
     // see user variables during the YAPP setup pass).  Keep the values
     // below in sync with bootButtonX / bootButtonY / plungerStemD /
     // plungerHoleSlack — radius literal = (4.0 + 0.5) / 2 = 2.25.
+    // The guide tube on top of this hole is added by hookBaseInside.
     [2.5, 36.0, 0, 0, 2.25, yappCircle,
      0, 0, yappCenter, yappCoordPCB],
 ];
@@ -236,17 +247,25 @@ batteryD         = 11.2;   // along Z
 batterySlack     = 1.0;
 batteryWallT     = 1.6;
 batteryWallH     = 5.0;    // pocket wall height (< SMD clearance)
-batteryFromBack  = 8.0;    // X offset of battery's BACK edge from PCB X=0;
-                           //   leaves 8.0 - 6.8 = 1.2 mm clear of the
-                           //   back standoff pads.
+batteryFromBack  = 10.0;   // X offset of battery's BACK edge from PCB X=0.
+                           //   Pocket wall back outer edge at PCB X =
+                           //   10.0 - 1.6 = 8.4 — leaves 1.6 mm clear of
+                           //   the back standoff pads (front edge at PCB
+                           //   X = 6.8) and 2.65 mm clear of the BOOT
+                           //   plunger guide tube (front edge at PCB X
+                           //   = 5.75).
 
 module hookBaseInside()
 {
-    // hookBaseInside coords: Z=0 sits on the inside floor.
-    pcbX0     = wallThickness + paddingBack;       // 5.4
-    pcbY0     = wallThickness + paddingLeft;       // 5.4
+    // hookBaseInside coords: local origin sits at the *inside* back-left
+    // corner of the base shell — YAPP's wrapping translate already
+    // accounts for wallThickness, so PCB (0, 0) is at local
+    // (paddingBack, paddingLeft), NOT (wallThickness+paddingBack, ...).
+    // Z=0 sits on the inside floor.
+    pcbX0 = paddingBack;       // 3.0
+    pcbY0 = paddingLeft;       // 3.0
 
-    // Battery footprint in box coords (centered Y, offset X).
+    // Battery footprint in local coords (centered Y, offset X from PCB).
     bxa = pcbX0 + batteryFromBack;
     bxb = bxa + batteryL;
     bya = pcbY0 + (pcbWidth - batteryW) / 2;
@@ -261,6 +280,20 @@ module hookBaseInside()
         cube([batteryL, batteryWallT, batteryWallH]);
     translate([bxa, byb, 0])
         cube([batteryL, batteryWallT, batteryWallH]);
+
+    // BOOT plunger guide tube — annular ring sitting on the inside
+    // floor, ID matches the base-plate hole below it (4.5 mm), OD
+    // matches the plunger flange (6.5 mm).  Extends the bearing length
+    // of the lower stem from 2 mm (plate alone) to 5 mm.
+    bootCx = pcbX0 + bootButtonX;
+    bootCy = pcbY0 + bootButtonY;
+    translate([bootCx, bootCy, 0])
+        difference() {
+            cylinder(d = plungerFlangeD, h = plungerGuideH, $fn = 32);
+            translate([0, 0, -0.1])
+                cylinder(d = plungerStemD + plungerHoleSlack,
+                         h = plungerGuideH + 0.2, $fn = 32);
+        }
 }
 
 // ===================================================================
@@ -312,30 +345,29 @@ module port()
 //   1. Print base + lid + plunger separately.
 //   2. With the empty base shell upright (open side facing UP), drop
 //      the plunger into the BOOT hole from above — stem-end first.
-//      The lower stem (D = 4.0) slips through the hole (D = 4.5);
-//      the flange (D = 6.5) lands on the inside floor around the hole.
-//      The stem's bottom pokes ~1.5 mm out the underside of the case.
+//      The lower stem (D = 4.0) slides through the guide tube and
+//      base-plate hole (both ID = 4.5 mm); the flange (D = 6.5) lands
+//      on the guide-tube top.  The stem's bottom pokes ~1.5 mm out
+//      the underside of the case.
 //   3. Seat the PCB on the standoffs as usual.  The BOOT switch sits
 //      ~0.5 mm above the upper-stem tip; its return spring keeps the
-//      flange pressed against the inside floor at rest.
+//      flange pressed against the guide-tube top at rest.
 //   4. Snap the lid on.
 // To remove the plunger later, pop the lid + lift the PCB; the flange
-// can't pass through the hole, so the plunger comes out the top, not
+// can't pass through the tube, so the plunger comes out the top, not
 // the bottom.
 module boot_plunger() {
-    // Upper-stem length: from the flange's top face to ~rest_gap below
-    // the BOOT actuator at rest, with the flange resting on the inside
-    // floor (Z=0 in case-floor coords).  Actuator tip at Z =
-    // standoffHeight - bootSwitchHeight.
-    rest_gap     = 0.5;
-    upper_stem_h = standoffHeight - bootSwitchHeight - rest_gap - plungerFlangeH;
-
-    // Lower stem combines the part poking below the case (plungerCapH)
-    // and the part inside the hole (basePlaneThickness) — same diameter
-    // throughout, so they're a single cylinder.
-    lower_h = plungerCapH + basePlaneThickness;
-    fl_z    = lower_h;
-    upper_z = fl_z + plungerFlangeH;
+    // Lower stem combines: cap protruding below the case, stem through
+    // the base plate, and stem through the guide tube — all D = 4.0.
+    rest_gap = 0.5;
+    lower_h  = plungerCapH + basePlaneThickness + plungerGuideH;
+    fl_z     = lower_h;
+    upper_z  = fl_z + plungerFlangeH;
+    // Upper stem reaches from flange top up to rest_gap below the BOOT
+    // actuator (which sits at standoffHeight - bootSwitchHeight above
+    // the inside floor).
+    upper_stem_h = standoffHeight - bootSwitchHeight - rest_gap
+                 - plungerGuideH - plungerFlangeH;
 
     cylinder(d = plungerStemD,   h = lower_h,        $fn = 32);
     translate([0, 0, fl_z])
