@@ -22,7 +22,8 @@
 //   printLidShell to false (they default to both true).
 //
 // COORDINATE SYSTEM (YAPP convention)
-//   X = pcbLength (BACK -> FRONT).  USB-C is at the FRONT (X = pcbLength).
+//   X = pcbLength (BACK -> FRONT).  USB-C exits the BACK wall (case X=0);
+//     the PCB is mounted with its USB-C end pointed at case X=0.
 //   Y = pcbWidth  (LEFT -> RIGHT).
 //   PCB origin (0,0,0) = back-left-bottom of the PCB.
 //
@@ -61,7 +62,7 @@ standoffHeight       = 13.5;     // raised so the 11.2 mm Li-Po slots in
                                  // the battery out of those XY regions.
 standoffDiameter     = 5.6;      // matches the 5.60 mm pad on the spec
 standoffPinDiameter  = 2.7;      // M3 self-tap
-standoffHoleSlack    = 0.2;
+standoffHoleSlack    = 0.5;
 
 // ---- Box geometry ----
 // Internal Z budget = standoffHeight (13.5) + pcbThickness (1.6) +
@@ -143,9 +144,13 @@ cutoutsLid = [
     [8.40, 0.0, 69.20, 50.0, 0, yappRectangle],
 ];
 
-// USB-C on the FRONT face.
+// Power toggle on the FRONT face — opposite USB-C.
+//   Y position: pcbWidth/2 = 25 (centered on the wall horizontally)
+//   Z position: -7.8 — cutout spans Z=-10.9 to Z=-4.7, sits well below
+//   the PCB (PCB bottom at Z=0) so the bushing/nut clear PCB thickness
+//   and the toggle body lives entirely in the base wall.
 cutoutsFront = [
-    [25.0, 3.25, 9.5, 4.0, 0, yappRectangle, 0, 0,
+    [25.0, -7.8, 6.2, 6.2, 3.1, yappCircle, 0, 0,
      yappCenter, yappCoordPCB],
 ];
 
@@ -160,12 +165,10 @@ cutoutsBase = [
      1.20, 0, yappCenter, yappCoordPCB],
 ];
 
-// Power toggle on the BACK face — opposite USB-C.
-//   Y position: pcbWidth/2 = 25 (centered on the wall horizontally)
-//   Z position: wall midline = -standoffHeight + internalZ/2
-//             = -13.5 + 20.4/2 = -3.3
+// USB-C on the BACK face.  Connector is bottom-mounted on the PCB —
+// body extends *below* PCB bottom (Z=0 in yappCoordPCB).
 cutoutsBack = [
-    [25.0, -3.3, 6.2, 6.2, 3.1, yappCircle, 0, 0,
+    [25.0, -2.0, 11, 8.0, 0, yappRectangle, 0, 0,
      yappCenter, yappCoordPCB],
 ];
 
@@ -178,12 +181,10 @@ snapJoins = [
 // ===================================================================
 // Battery pocket (drawn via hookBaseInside) — UNDER the PCB
 // ===================================================================
-// Position is centered Y, biased toward the BACK end of the PCB (X=0)
-// to stay clear of the USB-C / button / charger cluster on the FRONT
-// end.  **Verify against your physical board before printing** — if any
-// back-side SMD intrudes into the 42 x 25.5 mm footprint below, shift
-// batteryFromBack further toward the back, or switch back to the
-// side-bay layout.
+// Position is centered Y, biased toward the BACK end of the case (X=0).
+// **Verify against your physical board before printing** — if any
+// underside SMD intrudes into the 42 x 25.5 mm footprint below, shift
+// batteryFromBack, or switch back to the side-bay layout.
 //
 // Pocket walls are deliberately short (5 mm) so they sit well below the
 // 7.30 mm SMD-clearance band even if the footprint clips a component
