@@ -25,8 +25,9 @@
 //   you don't want to false before F6 / Export STL.
 //
 // COORDINATE SYSTEM (YAPP convention)
-//   X = pcbLength (BACK -> FRONT).  USB-C exits the BACK wall (case X=0);
-//     the PCB is mounted with its USB-C end pointed at case X=0.
+//   X = pcbLength (BACK -> FRONT).  USB-C exits the FRONT wall
+//     (case X=pcbLength); the PCB is mounted with its USB-C end pointed
+//     at case X=pcbLength.
 //   Y = pcbWidth  (LEFT -> RIGHT).
 //   PCB origin (0,0,0) = back-left-bottom of the PCB.
 //
@@ -137,9 +138,9 @@ port_arc_segments    = 48;
 // **MEASURE YOUR BOARD** — bootButtonX/Y below are placeholders near
 // the USB-C / RESET / BOOT cluster shown in spec §4.1.  Verify on the
 // physical PCB and update before printing.
-bootButtonX        = 2.5;     // PCB X (long axis) — measured on board
-bootButtonY        = 36.0;    // PCB Y — measured on board.  Closest
-                              //   standoff is PCB (4, 46): centre-to-
+bootButtonX        = 83.5;    // PCB X (long axis) — measured on board
+bootButtonY        = 14.0;    // PCB Y — measured on board.  Closest
+                              //   standoff is PCB (82, 4): centre-to-
                               //   centre = sqrt(1.5² + 10²) = 10.11
                               //   mm, well above the 6.55 mm minimum
                               //   (radii sum 6.05 + 0.5 safety).
@@ -185,13 +186,12 @@ cutoutsLid = [
     [8.40, 0.0, 69.20, 50.0, 0, yappRectangle],
 ];
 
-// Power toggle on the FRONT face — opposite USB-C.
-//   Y position: pcbWidth/2 = 25 (centered on the wall horizontally)
-//   Z position: -7.8 — cutout spans Z=-10.9 to Z=-4.7, sits well below
-//   the PCB (PCB bottom at Z=0) so the bushing/nut clear PCB thickness
-//   and the toggle body lives entirely in the base wall.
+// USB-C on the FRONT face.  Connector is bottom-mounted on the PCB —
+// body extends *below* PCB bottom (Z=0 in yappCoordPCB).  Cutout spans
+// Z=-6 to Z=0 (height 6, centered at Z=-3): tops out at PCB bottom so
+// it stays entirely in the base wall and doesn't notch the lid.
 cutoutsFront = [
-    [25.0, -7.8, 6.2, 6.2, 3.1, yappCircle, 0, 0,
+    [25.0, -3.0, 11, 6.0, 0, yappRectangle, 0, 0,
      yappCenter, yappCoordPCB],
 ];
 
@@ -210,14 +210,17 @@ cutoutsBase = [
     // below in sync with bootButtonX / bootButtonY / plungerStemD /
     // plungerHoleSlack — radius literal = (4.0 + 0.5) / 2 = 2.25.
     // The guide tube on top of this hole is added by hookBaseInside.
-    [2.5, 36.0, 0, 0, 2.25, yappCircle,
+    [83.5, 14.0, 0, 0, 2.25, yappCircle,
      0, 0, yappCenter, yappCoordPCB],
 ];
 
-// USB-C on the BACK face.  Connector is bottom-mounted on the PCB —
-// body extends *below* PCB bottom (Z=0 in yappCoordPCB).
+// Power toggle on the BACK face — opposite USB-C.
+//   Y position: pcbWidth/2 = 25 (centered on the wall horizontally)
+//   Z position: -7.8 — cutout spans Z=-10.9 to Z=-4.7, sits well below
+//   the PCB (PCB bottom at Z=0) so the bushing/nut clear PCB thickness
+//   and the toggle body lives entirely in the base wall.
 cutoutsBack = [
-    [25.0, -2.0, 11, 8.0, 0, yappRectangle, 0, 0,
+    [25.0, -7.8, 6.2, 6.2, 3.1, yappCircle, 0, 0,
      yappCenter, yappCoordPCB],
 ];
 
@@ -249,9 +252,9 @@ batteryFromBack  = 10.0;   // X offset of battery's BACK edge from PCB X=0.
                            //   Pocket wall back outer edge at PCB X =
                            //   10.0 - 1.6 = 8.4 — leaves 1.6 mm clear of
                            //   the back standoff pads (front edge at PCB
-                           //   X = 6.8) and 2.65 mm clear of the BOOT
-                           //   plunger guide tube (front edge at PCB X
-                           //   = 5.75).
+                           //   X = 6.8).  BOOT plunger now lives at the
+                           //   FRONT end (PCB X=83.5), well clear of the
+                           //   battery footprint.
 
 module hookBaseInside()
 {
