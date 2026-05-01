@@ -14,13 +14,15 @@
 //   3) Open in OpenSCAD: F5 to preview, F6 to render, then File > Export STL.
 //
 // PARTS
-//   Set `part` below to choose what to render:
-//     "both" → case shells + stem-port + BOOT plunger (for preview)
-//     "case" → just the YAPP case shells
-//     "port" → just the stem-port pedestal
-//     "boot" → just the BOOT-button plunger
-//   To export the case shells one at a time, set printBaseShell or
-//   printLidShell to false (they default to both true).
+//   Each piece has its own boolean flag, modeled on YAPP's existing
+//   printBaseShell / printLidShell pattern:
+//     printBaseShell  — base half of the case (cutouts, standoffs,
+//                       battery pocket, BOOT guide tube)
+//     printLidShell   — lid half (LCD window)
+//     printPort       — stem-port pedestal that glues into the base
+//     printPlunger    — BOOT-button plunger
+//   All four default to true for an assembled preview.  Flip the ones
+//   you don't want to false before F6 / Export STL.
 //
 // COORDINATE SYSTEM (YAPP convention)
 //   X = pcbLength (BACK -> FRONT).  USB-C exits the BACK wall (case X=0);
@@ -37,14 +39,10 @@
 include <YAPPgenerator_v3.scad>
 
 // ---- What to render ----
-// `part` is consumed only at the bottom-of-file dispatch (a top-level
-// `if`), which is fine.  YAPP-known flags below MUST stay as literals —
-// OpenSCAD's `include` evaluator can't resolve a chain like
-// `printBaseShell = (part == ...)` during the YAPP setup pass.
-part            = "case";   // "both" | "case" | "port" | "boot"
-
 printBaseShell  = true;
 printLidShell   = true;
+printPort       = true;
+printPlunger    = true;
 showSideBySide  = true;
 showPCB         = false;
 showOrientation = true;
@@ -377,9 +375,9 @@ module boot_plunger() {
 }
 
 // ---- Dispatch ----
-// Render the case shells and/or the port piece based on `part`.
-// In "both" mode, the port and plunger sit below the case (negative Y)
-// so they don't overlap in the preview.
-if (part == "case" || part == "both") YAPPgenerate();
-if (part == "port" || part == "both") translate([30, -25, 0]) port();
-if (part == "boot" || part == "both") translate([0,  -25, 0]) boot_plunger();
+// printBaseShell / printLidShell are read by YAPPgenerate internally.
+// printPort and printPlunger gate the auxiliary parts; they sit below
+// the case (negative Y) so they don't overlap in the preview.
+if (printBaseShell || printLidShell) YAPPgenerate();
+if (printPort)    translate([30, -25, 0]) port();
+if (printPlunger) translate([0,  -25, 0]) boot_plunger();
