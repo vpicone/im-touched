@@ -19,6 +19,10 @@ void test_back_buffer_bands();
 // DMA push the back buffer to the panel.
 void present();
 
+// Backlight off + panel sleep, called from power::enter_deep_sleep before
+// the chip-wide deep sleep. Backlight is the dominant load (~79 mA).
+void sleep();
+
 // Raw RGB565 back buffer (TILE_W * TILE_H * 2 bytes).
 uint16_t* back_buffer();
 

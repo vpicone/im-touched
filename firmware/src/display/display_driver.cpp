@@ -87,6 +87,11 @@ void present() {
     s_lcd.waitDMA();
 }
 
+void sleep() {
+    s_lcd.setBrightness(0);  // GPIO45 PWM duty 0 → backlight FET off
+    s_lcd.sleep();           // ILI9341 SLPIN
+}
+
 uint16_t* back_buffer() { return s_back; }
 
 }  // namespace display_driver

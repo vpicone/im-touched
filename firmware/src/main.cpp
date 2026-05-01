@@ -6,6 +6,7 @@
 
 #include "config.h"
 #include "nvs_config.h"
+#include "power.h"
 #include "display/display_driver.h"
 #include "display/jpeg_decode.h"
 #include "frame/frame_buffer.h"
@@ -25,6 +26,7 @@ extern "C" void app_main(void) {
     }
 
     ESP_LOGI(TAG, "boot. psram=%u bytes", (unsigned)esp_psram_get_size());
+    power::log_wake_cause();
 
 #if CFG_FROM_NVS
     if (!nvs_config::load(g_cfg)) {
@@ -40,6 +42,10 @@ extern "C" void app_main(void) {
     if (!display_driver::init()) { ESP_LOGE(TAG, "display init failed"); return; }
     if (!frame_buffer::init())   { ESP_LOGE(TAG, "frame buffer init failed"); return; }
     display_driver::show_test_pattern();
+
+    // BOOT-button watcher: long-press → deep sleep so USB-C can charge
+    // the battery without the device drawing 150+ mA.
+    power::start();
 
     // Start the provisioning console FIRST so a misprovisioned device can be
     // re-provisioned even if WiFi never connects.
