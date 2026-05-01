@@ -15,9 +15,10 @@
 //
 // PARTS
 //   Set `part` below to choose what to render:
-//     "both" → case shells + stem-port together (default; for preview)
+//     "both" → case shells + stem-port + BOOT plunger (for preview)
 //     "case" → just the YAPP case shells
 //     "port" → just the stem-port pedestal
+//     "boot" → just the BOOT-button plunger
 //   To export the case shells one at a time, set printBaseShell or
 //   printLidShell to false (they default to both true).
 //
@@ -40,7 +41,7 @@ include <YAPPgenerator_v3.scad>
 // `if`), which is fine.  YAPP-known flags below MUST stay as literals —
 // OpenSCAD's `include` evaluator can't resolve a chain like
 // `printBaseShell = (part == ...)` during the YAPP setup pass.
-part            = "both";   // "both" | "case" | "port"
+part            = "case";   // "both" | "case" | "port" | "boot"
 
 printBaseShell  = true;
 printLidShell   = true;
@@ -119,6 +120,38 @@ port_arc_segments    = 48;
 // Indent radius and depth are inlined as literals in cutoutsBase below
 // (radius = port_foot_diameter/2 + 0.20 = 12.70; depth = 1.20).
 
+// ---- BOOT-button plunger ----
+// The ES3C28P's BOOT key (spec §4.1) is an SMT tactile switch on the
+// BACK of the PCB — the side facing the case base.  This plunger drops
+// into a hole in the base plate before the PCB is seated; pushing it
+// from outside translates into a press on the BOOT actuator.
+//
+// The plunger is a single-diameter rod with one wider band:
+//   - lower length (D = plungerStemD): passes through the base-plate
+//     hole and protrudes ~plungerCapH below the case as a button.
+//   - flange in the middle (D = plungerFlangeD > hole): sits on the
+//     inside floor and retains the plunger from falling out the bottom.
+//   - upper length (D = plungerStemD): reaches up to ~0.5 mm below the
+//     BOOT actuator at rest.
+// A press travels (rest_gap + actuator_travel) ≈ 0.8 mm before the
+// flange lifts off the floor toward the PCB.
+//
+// **MEASURE YOUR BOARD** — bootButtonX/Y below are placeholders near
+// the USB-C / RESET / BOOT cluster shown in spec §4.1.  Verify on the
+// physical PCB and update before printing.
+bootButtonX        = 2.5;     // PCB X (long axis)
+bootButtonY        = 10.0;    // PCB Y (short axis); kept >10 from the
+                              //   corner so the flange clears the
+                              //   standoff at PCB (4, 4)
+bootSwitchHeight   = 4.0;     // PCB-bottom to actuator-tip — 6x6 SMT
+                              //   tactile body (~3.5) + actuator (~0.5)
+plungerStemD       = 4.0;
+plungerCapH        = 1.5;     // length of stem protruding below the case
+plungerFlangeD     = 6.5;     // > stem + hole slack, so flange catches
+                              //   on the inside floor around the hole
+plungerFlangeH     = 1.5;
+plungerHoleSlack   = 0.5;     // base-plate hole diameter = stem + slack
+
 // ===================================================================
 // PCB stand-offs at the four mount holes
 // 4x M3 holes (ø3.20 / ø5.60 pad), 42 (Y) x 78 (X) spacing,
@@ -163,6 +196,13 @@ cutoutsRight = [];
 cutoutsBase = [
     [43.0, 25.0, 0, 0, 12.70, yappCircle,
      1.20, 0, yappCenter, yappCoordPCB],
+    // BOOT plunger hole — full-thickness through the base plate.
+    // Literals here per the file-header note (YAPP-known arrays can't
+    // see user variables during the YAPP setup pass).  Keep the values
+    // below in sync with bootButtonX / bootButtonY / plungerStemD /
+    // plungerHoleSlack — radius literal = (4.0 + 0.5) / 2 = 2.25.
+    [2.5, 36.0, 0, 0, 2.25, yappCircle,
+     0, 0, yappCenter, yappCoordPCB],
 ];
 
 // USB-C on the BACK face.  Connector is bottom-mounted on the PCB —
@@ -261,9 +301,53 @@ module port()
     }
 }
 
+// ===================================================================
+// BOOT-button plunger module — separate STL, drops into the base hole
+// ===================================================================
+// Print stem-down on the build plate (no supports — every layer is
+// equal to or narrower than the layer below it; the only "overhang" is
+// the flange's underside, which is a 1.25 mm step and bridges fine).
+//
+// Assembly:
+//   1. Print base + lid + plunger separately.
+//   2. With the empty base shell upright (open side facing UP), drop
+//      the plunger into the BOOT hole from above — stem-end first.
+//      The lower stem (D = 4.0) slips through the hole (D = 4.5);
+//      the flange (D = 6.5) lands on the inside floor around the hole.
+//      The stem's bottom pokes ~1.5 mm out the underside of the case.
+//   3. Seat the PCB on the standoffs as usual.  The BOOT switch sits
+//      ~0.5 mm above the upper-stem tip; its return spring keeps the
+//      flange pressed against the inside floor at rest.
+//   4. Snap the lid on.
+// To remove the plunger later, pop the lid + lift the PCB; the flange
+// can't pass through the hole, so the plunger comes out the top, not
+// the bottom.
+module boot_plunger() {
+    // Upper-stem length: from the flange's top face to ~rest_gap below
+    // the BOOT actuator at rest, with the flange resting on the inside
+    // floor (Z=0 in case-floor coords).  Actuator tip at Z =
+    // standoffHeight - bootSwitchHeight.
+    rest_gap     = 0.5;
+    upper_stem_h = standoffHeight - bootSwitchHeight - rest_gap - plungerFlangeH;
+
+    // Lower stem combines the part poking below the case (plungerCapH)
+    // and the part inside the hole (basePlaneThickness) — same diameter
+    // throughout, so they're a single cylinder.
+    lower_h = plungerCapH + basePlaneThickness;
+    fl_z    = lower_h;
+    upper_z = fl_z + plungerFlangeH;
+
+    cylinder(d = plungerStemD,   h = lower_h,        $fn = 32);
+    translate([0, 0, fl_z])
+        cylinder(d = plungerFlangeD, h = plungerFlangeH, $fn = 32);
+    translate([0, 0, upper_z])
+        cylinder(d = plungerStemD, h = upper_stem_h, $fn = 32);
+}
+
 // ---- Dispatch ----
 // Render the case shells and/or the port piece based on `part`.
-// In "both" mode, the port sits below the case (negative Y) so the
-// two don't overlap in the preview.
+// In "both" mode, the port and plunger sit below the case (negative Y)
+// so they don't overlap in the preview.
 if (part == "case" || part == "both") YAPPgenerate();
 if (part == "port" || part == "both") translate([30, -25, 0]) port();
+if (part == "boot" || part == "both") translate([0,  -25, 0]) boot_plunger();
