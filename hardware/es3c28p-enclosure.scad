@@ -82,12 +82,12 @@ roundRadius          = 3.5;
 boxType              = 5;        // chamfered top/bottom, rounded vertical
 
 // Padding past the PCB.  Battery lives under the PCB, so the long-axis
-// padding is normally 3 mm — but paddingBack carries an extra 4 mm to
-// offset the asymmetric LCD bezel: the lid cutout is trimmed 4 mm on
-// the USB-C (front) side, so we extend the case 4 mm on the M6 (back)
+// padding is normally 3 mm — but paddingBack carries an extra 6 mm to
+// offset the asymmetric LCD bezel: the lid cutout is trimmed 6 mm on
+// the USB-C (front) side, so we extend the case 6 mm on the M6 (back)
 // side so the visible screen sits centered on the case interior.
 paddingFront         = 3.0;
-paddingBack          = 7.0;
+paddingBack          = 9.0;
 paddingLeft          = 3.0;
 paddingRight         = 3.0;
 
@@ -179,16 +179,16 @@ pcbStands = [
 // ===================================================================
 // Cutouts
 // ===================================================================
-// LCD window in the lid.  Trimmed 4 mm in on the USB-C (front) side to
-// hide half of the asymmetric (wider) bezel on that end.  Combined with
-// the extra 4 mm of paddingBack, the visible screen sits centered on
-// the case interior (LCD cutout center, case interior center, and port
-// pocket all at PCB X=41).
+// LCD window in the lid.  Trimmed 6 mm in on the USB-C (front) side to
+// hide the asymmetric (wider) bezel on that end.  Combined with the
+// extra 6 mm of paddingBack, the visible screen sits centered on the
+// case interior (LCD cutout center, case interior center, and port
+// pocket all at PCB X=40).
 //
 // YAPP cutout slots: [fromBack, fromLeft, X-span, Y-span, radius, shape].
 // X-span (cutOut[2]) runs along pcbLength; Y-span (cutOut[3]) along pcbWidth.
 cutoutsLid = [
-    [8.40, 0.0, 65.20, 50.0, 0, yappRectangle],
+    [8.40, 0.0, 63.20, 50.0, 0, yappRectangle],
 ];
 
 // USB-C on the FRONT face.  Connector is bottom-mounted on the PCB —
@@ -203,13 +203,13 @@ cutoutsFront = [
 cutoutsRight = [];
 
 // Stem-port registration pocket on the BASE (case bottom), centered on
-// the visible screen / case interior at PCB X=41, Y=25 (the LCD cutout
-// is trimmed 4 mm on the USB-C side and paddingBack is bumped 4 mm, so
-// the screen, case interior, and port pocket all share centre X=41).
+// the visible screen / case interior at PCB X=40, Y=25 (the LCD cutout
+// is trimmed 6 mm on the USB-C side and paddingBack is bumped 6 mm, so
+// the screen, case interior, and port pocket all share centre X=40).
 // Radius 12.70 = 25 mm port foot diameter / 2 + 0.20 mm radial slack.
 // Depth 1.20 mm = port foot embeds 1.2 mm into the case.
 cutoutsBase = [
-    [41.0, 25.0, 0, 0, 12.70, yappCircle,
+    [40.0, 25.0, 0, 0, 12.70, yappCircle,
      1.20, 0, yappCenter, yappCoordPCB],
     // BOOT plunger hole — full-thickness through the base plate.
     // Literals here per the file-header note (YAPP-known arrays can't
