@@ -4,14 +4,21 @@
 // part stands the long stem upright on a tabletop.
 
 // ---- What to render ----
-part = "both";   // "sphere" | "stem" | "long_stem" | "base" | "both"
+part = "sphere";   // "sphere" | "stem" | "long_stem" | "base" | "both"
 
 // ---- Sphere / stem parameters (mm) ----
-sphere_diameter     = 50;    // overall sphere diameter
+// sphere_diameter and hole_depth are coupled by the south-pole clearance
+// constraint: the south-pole hole (−Y) is only 31.72° away from the
+// icosahedron vertices at [±1, −phi, 0], so the inner ends of those
+// hole cylinders intersect inside the sphere unless
+//     sphere_r − hole_depth ≥ hole_r / sin(31.72°/2) ≈ 18.86 mm.
+// Current values give r_inner = 30 − 10 = 20 mm (~0.6 mm wall margin
+// between the closest pair of hole walls inside the sphere).
+sphere_diameter     = 60;    // overall sphere diameter
 stem_diameter       = 10;    // stem diameter (same for screen stems, long
                              // mounting stem, and the base socket)
 stem_clearance      = 0.3;   // extra hole diameter for friction fit (printer-dependent)
-hole_depth          = 12;    // how deep each hole goes from the surface
+hole_depth          = 10;    // how deep each hole goes from the surface
 stem_exposed_length = 100;   // how far each screen stem sticks out
 stem_tip_chamfer    = 0.6;   // small chamfer at insertion ends to ease press-fit
 resolution          = 128;   // $fn for the sphere; raise for smoother print
@@ -19,7 +26,7 @@ resolution          = 128;   // $fn for the sphere; raise for smoother print
 // ---- South-pole mounting stem ----
 include_south_pole_hole  = true;   // 13th hole pointing −Y for the mount
 long_stem_exposed_length = 220;    // total printed length = hole_depth + this
-                                   // = 232 mm, fits a 256x256x256 print bed
+                                   // = 230 mm, fits a 256x256x256 print bed
                                    // with margin
 
 // ---- Base (long-stem stand) ----
