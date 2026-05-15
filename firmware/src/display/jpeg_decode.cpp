@@ -3,6 +3,7 @@
 #include "frame/sync.h"
 #include "net/udp_receive.h"
 #include "net/heartbeat.h"
+#include "battery.h"
 #include "config.h"
 
 #include <JPEGDEC.h>
@@ -59,6 +60,12 @@ static void decode_task(void*) {
         }
 
         const int64_t t2 = esp_timer_get_time();
+        // Draw the battery badge into the back buffer only while on USB —
+        // during normal sphere operation (battery only) the screen stays clean.
+        if (battery::on_external_power()) {
+            display_driver::overlay_battery_badge(battery::percent());
+        }
+
         sync_ctl::wait_and_present(msg.frame_id);
         const int64_t t3 = esp_timer_get_time();
 

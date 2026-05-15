@@ -15,6 +15,7 @@
 #include "net/udp_receive.h"
 #include "net/heartbeat.h"
 #include "provisioning.h"
+#include "battery.h"
 
 static const char* TAG = "video-sphere";
 
@@ -42,6 +43,30 @@ extern "C" void app_main(void) {
     if (!display_driver::init()) { ESP_LOGE(TAG, "display init failed"); return; }
     if (!frame_buffer::init())   { ESP_LOGE(TAG, "frame buffer init failed"); return; }
     display_driver::show_test_pattern();
+
+    // Battery sampling runs during WiFi connect; ~2 s later the deferred
+    // task below will paint the badge onto the test pattern if we're on USB.
+    battery::start();
+
+    // Periodic test-pattern badge refresh: only paints while no JPEG frames
+    // have been presented yet, so once TD takes over the JPEG-overlay path
+    // takes responsibility and this task exits.
+    xTaskCreatePinnedToCore([](void*) {
+        vTaskDelay(pdMS_TO_TICKS(2000));   // let ADC running-avg settle
+        bool last_shown = false;
+        while (display_driver::frames_presented_count() == 0) {
+            const bool now_on = battery::on_external_power();
+            if (now_on) {
+                display_driver::draw_battery_badge_direct(battery::percent());
+                last_shown = true;
+            } else if (last_shown) {
+                display_driver::clear_battery_badge_direct();
+                last_shown = false;
+            }
+            vTaskDelay(pdMS_TO_TICKS(1000));
+        }
+        vTaskDelete(nullptr);
+    }, "batt_init_draw", 2048, nullptr, 1, nullptr, 0);
 
     // BOOT-button watcher: long-press → deep sleep so USB-C can charge
     // the battery without the device drawing 150+ mA.

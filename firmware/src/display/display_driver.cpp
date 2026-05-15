@@ -12,6 +12,7 @@ namespace display_driver {
 
 static LGFX s_lcd;
 static uint16_t* s_back = nullptr;
+static volatile uint32_t s_frames_presented = 0;
 
 bool init() {
     if (!s_lcd.init()) {
@@ -85,7 +86,10 @@ void present() {
     // Wait here rather than at the start of next present — we only have one
     // back buffer, so decode must not begin until DMA is done reading it.
     s_lcd.waitDMA();
+    s_frames_presented++;
 }
+
+uint32_t frames_presented_count() { return s_frames_presented; }
 
 void sleep() {
     s_lcd.setBrightness(0);  // GPIO45 PWM duty 0 → backlight FET off
@@ -93,5 +97,75 @@ void sleep() {
 }
 
 uint16_t* back_buffer() { return s_back; }
+
+// All RGB565 values written into the back buffer are byte-swapped relative
+// to host (matching what LGFX pushes over the panel SPI without further
+// swap).  Helpers below produce values in that on-wire form directly.
+static inline uint16_t panel_rgb565(uint8_t r, uint8_t g, uint8_t b) {
+    const uint16_t v = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
+    return (uint16_t)((v >> 8) | (v << 8));
+}
+
+static inline void fill_rect_be(int x, int y, int w, int h, uint16_t color) {
+    if (!s_back) return;
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (x + w > TILE_W) w = TILE_W - x;
+    if (y + h > TILE_H) h = TILE_H - y;
+    if (w <= 0 || h <= 0) return;
+    for (int yy = y; yy < y + h; ++yy) {
+        uint16_t* row = s_back + yy * TILE_W + x;
+        for (int i = 0; i < w; ++i) row[i] = color;
+    }
+}
+
+void draw_battery_badge_direct(uint8_t pct) {
+    if (pct == 0xFF) return;
+    constexpr int W = 22, H = 10, M = 3;
+    const int x0 = s_lcd.width() - W - M;
+    const int y0 = M;
+    uint32_t fill;
+    if      (pct >= 50) fill = s_lcd.color888( 40, 220,  80);  // green
+    else if (pct >= 20) fill = s_lcd.color888(240, 200,  30);  // yellow
+    else                fill = s_lcd.color888(230,  60,  60);  // red
+    s_lcd.fillRect(x0,     y0,     W,     H,     TFT_WHITE);
+    s_lcd.fillRect(x0 + 1, y0 + 1, W - 2, H - 2, TFT_BLACK);
+    int bar_w = ((W - 4) * pct + 50) / 100;
+    if (bar_w > 0) s_lcd.fillRect(x0 + 2, y0 + 2, bar_w, H - 4, fill);
+    s_lcd.fillRect(x0 + W, y0 + 2, 2, H - 4, TFT_WHITE);
+}
+
+void overlay_battery_badge(uint8_t pct) {
+    if (pct == 0xFF) return;
+    // Badge geometry — top-right corner.
+    constexpr int W = 22, H = 10, M = 3;
+    const int x0 = TILE_W - W - M;
+    const int y0 = M;
+
+    const uint16_t WHITE = panel_rgb565(255, 255, 255);
+    const uint16_t BLACK = panel_rgb565(0, 0, 0);
+    uint16_t fill;
+    if      (pct >= 50) fill = panel_rgb565(40, 220, 80);   // green
+    else if (pct >= 20) fill = panel_rgb565(240, 200, 30);  // yellow
+    else                fill = panel_rgb565(230, 60, 60);   // red
+
+    // Border + inner blackout, then fill bar.
+    fill_rect_be(x0,     y0,     W,     H, WHITE);
+    fill_rect_be(x0 + 1, y0 + 1, W - 2, H - 2, BLACK);
+    int bar_w = ((W - 4) * pct + 50) / 100;
+    if (bar_w > 0) fill_rect_be(x0 + 2, y0 + 2, bar_w, H - 4, fill);
+
+    // Positive terminal nub on the right.
+    fill_rect_be(x0 + W, y0 + 2, 2, H - 4, WHITE);
+}
+
+void clear_battery_badge_direct() {
+    constexpr int W = 22, H = 10, M = 3;
+    const int x0 = s_lcd.width() - W - M;
+    const int y0 = M;
+    // Test pattern's top band is TFT_WHITE — repaint the badge footprint
+    // (plus the 2 px terminal nub) with it.
+    s_lcd.fillRect(x0, y0, W + 2, H, TFT_WHITE);
+}
 
 }  // namespace display_driver
