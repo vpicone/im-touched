@@ -27,10 +27,14 @@ static void on_event(void*, esp_event_base_t base, int32_t id, void* data) {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
         esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        auto* d = static_cast<wifi_event_sta_disconnected_t*>(data);
         if (s_retry++ < MAX_RETRIES) {
-            ESP_LOGW(TAG, "disconnected, retry %d/%d", s_retry, MAX_RETRIES);
+            ESP_LOGW(TAG, "disconnected, retry %d/%d (reason=%u rssi=%d)",
+                     s_retry, MAX_RETRIES, (unsigned)d->reason, (int)d->rssi);
             esp_wifi_connect();
         } else {
+            ESP_LOGE(TAG, "giving up after %d retries (last reason=%u rssi=%d)",
+                     MAX_RETRIES, (unsigned)d->reason, (int)d->rssi);
             xEventGroupSetBits(s_events, BIT_FAILED);
         }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
