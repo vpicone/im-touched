@@ -2,6 +2,7 @@
 #include "config.h"
 
 #include <stdio.h>
+#include <string.h>
 #include <esp_log.h>
 #include <esp_event.h>
 #include <esp_netif.h>
@@ -25,7 +26,8 @@ static int                s_retry  = 0;
 
 static void on_event(void*, esp_event_base_t base, int32_t id, void* data) {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
+        // No auto-connect here — begin() does the scan first then calls
+        // esp_wifi_connect() explicitly once the BSSID/config is set.
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         auto* d = static_cast<wifi_event_sta_disconnected_t*>(data);
         if (s_retry++ < MAX_RETRIES) {
@@ -54,18 +56,18 @@ void begin() {
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     s_netif = esp_netif_create_default_wifi_sta();
 
-#ifdef WIFI_USE_STATIC_IP
+    // Static IP — derived from config.h so the subnet, gateway, and mask all
+    // come from one place.  No DHCP runs on the STA interface at all.
     esp_netif_dhcpc_stop(s_netif);
     esp_netif_ip_info_t ip_info = {};
     char ip_str[16];
-    snprintf(ip_str, sizeof(ip_str), "192.168.4.%u",
+    snprintf(ip_str, sizeof(ip_str), IP_SUBNET_PREFIX "%u",
              (unsigned)(IP_DEVICE_BASE + g_cfg.device_index));
-    esp_netif_str_to_ip4(ip_str, &ip_info.ip);
-    esp_netif_str_to_ip4("192.168.4.1",   &ip_info.gw);
-    esp_netif_str_to_ip4("255.255.255.0", &ip_info.netmask);
+    esp_netif_str_to_ip4(ip_str,        &ip_info.ip);
+    esp_netif_str_to_ip4(IP_GATEWAY,    &ip_info.gw);
+    esp_netif_str_to_ip4(IP_NETMASK,    &ip_info.netmask);
     ESP_ERROR_CHECK(esp_netif_set_ip_info(s_netif, &ip_info));
-    ESP_LOGI(TAG, "static ip=%s", ip_str);
-#endif
+    ESP_LOGI(TAG, "static ip=%s gw=%s", ip_str, IP_GATEWAY);
 
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&cfg));
@@ -75,14 +77,45 @@ void begin() {
     ESP_ERROR_CHECK(esp_event_handler_instance_register(
         IP_EVENT, IP_EVENT_STA_GOT_IP, &on_event, nullptr, nullptr));
 
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+    ESP_ERROR_CHECK(esp_wifi_start());
+
+    // Scan-and-log: print every visible AP that matches our SSID with its
+    // BSSID, channel, and RSSI so we can pick the right one for the lock.
+    wifi_scan_config_t scan_cfg = {};
+    scan_cfg.ssid        = (uint8_t*)WIFI_SSID;
+    scan_cfg.show_hidden = false;
+    if (esp_wifi_scan_start(&scan_cfg, true) == ESP_OK) {
+        uint16_t n = 0;
+        esp_wifi_scan_get_ap_num(&n);
+        if (n > 0) {
+            wifi_ap_record_t recs[8] = {};
+            uint16_t got = (n > 8) ? 8 : n;
+            esp_wifi_scan_get_ap_records(&got, recs);
+            ESP_LOGI(TAG, "scan: %u APs matching '%s':", n, WIFI_SSID);
+            for (uint16_t i = 0; i < got; ++i) {
+                const uint8_t* b = recs[i].bssid;
+                ESP_LOGI(TAG, "  bssid=%02x:%02x:%02x:%02x:%02x:%02x ch=%u rssi=%d",
+                         b[0], b[1], b[2], b[3], b[4], b[5],
+                         recs[i].primary, recs[i].rssi);
+            }
+        } else {
+            ESP_LOGW(TAG, "scan: no APs matching '%s' visible", WIFI_SSID);
+        }
+    }
+
     wifi_config_t wc = {};
     snprintf((char*)wc.sta.ssid,     sizeof(wc.sta.ssid),     "%s", WIFI_SSID);
     snprintf((char*)wc.sta.password, sizeof(wc.sta.password), "%s", WIFI_PASSWORD);
     wc.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
+    // Pin to the AP that owns our subnet — refuses to associate with another
+    // "touch-me" broadcaster on a different LAN.
+    constexpr uint8_t lock[] = WIFI_LOCK_BSSID;
+    memcpy(wc.sta.bssid, lock, sizeof(lock));
+    wc.sta.bssid_set = true;
 
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wc));
-    ESP_ERROR_CHECK(esp_wifi_start());
+    ESP_ERROR_CHECK(esp_wifi_connect());
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
 
     ESP_LOGI(TAG, "connecting to '%s'", WIFI_SSID);

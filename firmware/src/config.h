@@ -21,8 +21,17 @@
 #include "secrets.h"
 #endif
 
-#define IP_GATEWAY_D    1
-#define IP_DEVICE_BASE  101   // devices at .101 .. .(100+N)
+// LAN config — there are two "touch-me" APs in range with different subnets;
+// we lock onto the right one by BSSID + static IP to eliminate any roaming.
+#define IP_SUBNET_PREFIX "192.168.8."        // 24-bit prefix, "X.Y.Z."
+#define IP_GATEWAY       "192.168.8.1"
+#define IP_NETMASK       "255.255.255.0"
+#define IP_DEVICE_BASE   101                 // device IPs: 192.168.8.(101 + idx)
+
+// BSSID of the GL.iNet AP serving our 192.168.8.0/24 LAN — stable now that
+// "Enable Randomized BSSID" is disabled in the router's WiFi settings.
+// Anything else broadcasting "touch-me" is the home network — ignore it.
+#define WIFI_LOCK_BSSID  { 0x94, 0x83, 0xc4, 0x7d, 0xa4, 0x3d }
 
 // Frame geometry — §2.1 / §4.1. Landscape orientation (320 wide x 240 tall);
 // LGFX setRotation(1) rotates the native 240x320 panel 90° CW.
