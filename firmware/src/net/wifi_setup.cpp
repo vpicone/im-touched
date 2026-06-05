@@ -17,8 +17,6 @@
 static const char* TAG = "wifi";
 
 static constexpr EventBits_t BIT_GOT_IP   = 1 << 0;
-static constexpr EventBits_t BIT_FAILED   = 1 << 1;
-static constexpr int MAX_RETRIES = 10;
 
 static EventGroupHandle_t s_events = nullptr;
 static esp_netif_t*       s_netif  = nullptr;
@@ -30,18 +28,18 @@ static void on_event(void*, esp_event_base_t base, int32_t id, void* data) {
         // esp_wifi_connect() explicitly once the BSSID/config is set.
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         auto* d = static_cast<wifi_event_sta_disconnected_t*>(data);
-        if (s_retry++ < MAX_RETRIES) {
-            ESP_LOGW(TAG, "disconnected, retry %d/%d (reason=%u rssi=%d)",
-                     s_retry, MAX_RETRIES, (unsigned)d->reason, (int)d->rssi);
-            esp_wifi_connect();
-        } else {
-            ESP_LOGE(TAG, "giving up after %d retries (last reason=%u rssi=%d)",
-                     MAX_RETRIES, (unsigned)d->reason, (int)d->rssi);
-            xEventGroupSetBits(s_events, BIT_FAILED);
+        s_retry++;
+        if (s_retry <= 10 || (s_retry % 30) == 0) {
+            ESP_LOGW(TAG, "disconnected, retry %d (reason=%u rssi=%d)",
+                     s_retry, (unsigned)d->reason, (int)d->rssi);
         }
+        // Never give up.  The AP may come back, the user may walk closer, or
+        // a different "touch-me" may temporarily out-shout ours.  Keep trying.
+        esp_wifi_connect();
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         auto* evt = static_cast<ip_event_got_ip_t*>(data);
-        ESP_LOGI(TAG, "got ip=" IPSTR, IP2STR(&evt->ip_info.ip));
+        ESP_LOGI(TAG, "got ip=" IPSTR " (after %d retries)",
+                 IP2STR(&evt->ip_info.ip), s_retry);
         s_retry = 0;
         xEventGroupSetBits(s_events, BIT_GOT_IP);
     }
@@ -120,18 +118,19 @@ void begin() {
 
     ESP_LOGI(TAG, "connecting to '%s'", WIFI_SSID);
 
+    // Wait up to 15 s for first association.  After that we return so the
+    // rest of the firmware can boot — the on_event handler keeps retrying
+    // forever in the background, so eventual connection is fine.
     EventBits_t bits = xEventGroupWaitBits(
-        s_events, BIT_GOT_IP | BIT_FAILED, pdFALSE, pdFALSE, pdMS_TO_TICKS(30000));
+        s_events, BIT_GOT_IP, pdFALSE, pdFALSE, pdMS_TO_TICKS(15000));
 
     if (bits & BIT_GOT_IP) {
         wifi_ap_record_t ap;
         if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
             ESP_LOGI(TAG, "associated: rssi=%d dBm, channel=%u", ap.rssi, ap.primary);
         }
-    } else if (bits & BIT_FAILED) {
-        ESP_LOGE(TAG, "association failed after %d retries", MAX_RETRIES);
     } else {
-        ESP_LOGE(TAG, "connection timed out");
+        ESP_LOGW(TAG, "not connected after 15 s; continuing boot, retries persist");
     }
 }
 
